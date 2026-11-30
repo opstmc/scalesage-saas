@@ -1,6 +1,10 @@
 /**
- * localStorage persistence for the /catalyst scan so a refresh, a closed tab or
- * a restarted browser never resets progress on this device (brief §2.5). Stores the business-scan answers, the free-text
+ * Persistence for the /catalyst scan so a refresh never resets progress (brief
+ * §2.5). The full session lives in sessionStorage, with the tab. An unfinished
+ * scan's own progress is also kept in localStorage for a week, so a closed tab
+ * or a restarted browser resumes on this device; the session id, the email
+ * link's token and the visitor's carried-over words never go there, because
+ * the id and the token unlock server routes. Stores the business-scan answers, the free-text
  * "problems_raw", and the PUBLIC business facts from Q1 (the live lookup match
  * and the background-check result). It NEVER stores the personal contact fields
  * captured in the unlock form (name / email / phone) — those live in memory
@@ -69,6 +73,8 @@ export interface CatalystSession {
 }
 
 const KEY = "ss_catalyst_v1";
+const DRAFT_KEY = "ss_catalyst_draft_v1";
+const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const EMPTY: CatalystSession = {
   phase: "entry",
@@ -86,7 +92,7 @@ const EMPTY: CatalystSession = {
 export function loadSession(): CatalystSession {
   if (typeof window === "undefined") return { ...EMPTY };
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.sessionStorage.getItem(KEY) ?? loadDraft();
     if (!raw) return { ...EMPTY };
     const parsed = JSON.parse(raw) as Partial<CatalystSession>;
     return {
@@ -113,7 +119,14 @@ export function saveSession(patch: Partial<CatalystSession>): void {
   try {
     const current = loadSession();
     const next = { ...current, ...patch };
-    window.localStorage.setItem(KEY, JSON.stringify(next));
+    window.sessionStorage.setItem(KEY, JSON.stringify(next));
+    if (next.phase === "scan" && !next.sessionId) {
+      const { phase, answers, lookup, checks, researchId, selection, leads } = next;
+      const draft = { phase, answers, lookup, checks, researchId, selection, leads, savedAt: Date.now() };
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } else {
+      window.localStorage.removeItem(DRAFT_KEY);
+    }
   } catch {
     /* storage full / disabled — the in-memory state still works */
   }
@@ -122,8 +135,21 @@ export function saveSession(patch: Partial<CatalystSession>): void {
 export function clearSession(): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(KEY);
+    window.sessionStorage.removeItem(KEY);
+    window.localStorage.removeItem(DRAFT_KEY);
   } catch {
     /* ignore */
   }
+}
+
+/** The unfinished scan kept on this device, while it is under a week old. */
+function loadDraft(): string | null {
+  // A build of 30.11.2026 kept the whole session here, session id included.
+  window.localStorage.removeItem(KEY);
+  const raw = window.localStorage.getItem(DRAFT_KEY);
+  if (!raw) return null;
+  const { savedAt } = JSON.parse(raw) as { savedAt?: unknown };
+  if (typeof savedAt === "number" && Date.now() - savedAt < DRAFT_MAX_AGE_MS) return raw;
+  window.localStorage.removeItem(DRAFT_KEY);
+  return null;
 }
