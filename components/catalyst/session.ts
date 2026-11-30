@@ -1,6 +1,6 @@
 /**
- * sessionStorage persistence for the /catalyst scan so a refresh never resets
- * progress (brief §2.5). Stores the business-scan answers, the free-text
+ * localStorage persistence for the /catalyst scan so a refresh, a closed tab or
+ * a restarted browser never resets progress on this device (brief §2.5). Stores the business-scan answers, the free-text
  * "problems_raw", and the PUBLIC business facts from Q1 (the live lookup match
  * and the background-check result). It NEVER stores the personal contact fields
  * captured in the unlock form (name / email / phone) — those live in memory
@@ -86,7 +86,7 @@ const EMPTY: CatalystSession = {
 export function loadSession(): CatalystSession {
   if (typeof window === "undefined") return { ...EMPTY };
   try {
-    const raw = window.sessionStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(KEY);
     if (!raw) return { ...EMPTY };
     const parsed = JSON.parse(raw) as Partial<CatalystSession>;
     return {
@@ -113,7 +113,7 @@ export function saveSession(patch: Partial<CatalystSession>): void {
   try {
     const current = loadSession();
     const next = { ...current, ...patch };
-    window.sessionStorage.setItem(KEY, JSON.stringify(next));
+    window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* storage full / disabled — the in-memory state still works */
   }
@@ -122,7 +122,7 @@ export function saveSession(patch: Partial<CatalystSession>): void {
 export function clearSession(): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.removeItem(KEY);
+    window.localStorage.removeItem(KEY);
   } catch {
     /* ignore */
   }

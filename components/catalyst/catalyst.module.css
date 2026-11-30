@@ -1563,6 +1563,11 @@
   color: var(--text-muted);
   text-align: right;
 }
+/* The floated legend spans the full width, so without clearing it the chips
+   are squeezed to nothing and spill off the left edge on narrow screens. */
+.tradeGroupLabel + .chips {
+  clear: both;
+}
 .sendRow {
   display: flex;
   align-items: flex-end;

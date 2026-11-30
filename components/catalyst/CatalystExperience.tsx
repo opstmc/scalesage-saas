@@ -28,7 +28,7 @@ export default function CatalystExperience() {
   const [resume, setResume] = useState<Resume>(FRESH);
   const [run, setRun] = useState(0);
 
-  // Resume after a refresh. Runs post-mount only: sessionStorage is unavailable
+  // Resume after a refresh or a return visit. Runs post-mount only: localStorage is unavailable
   // during SSR, so both the server output and the first client render are the
   // "entry" screen, and we only diverge once mounted — no hydration mismatch.
   useEffect(() => {
